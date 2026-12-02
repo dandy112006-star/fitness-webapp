@@ -4,530 +4,302 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <title>Мой фитнес-тренер</title>
+    <title>Фитнес-дневник</title>
     <style>
-        /* ========== ОСНОВНЫЕ СТИЛИ ========== */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
+        * { margin:0; padding:0; box-sizing:border-box; }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: var(--tg-theme-bg-color, #f5f5f5);
             color: var(--tg-theme-text-color, #222);
-            padding: 20px;
+            padding: 16px;
             min-height: 100vh;
         }
+        .container { max-width:480px; margin:0 auto; }
+        .page { display:none; }
+        .page.active { display:block; }
 
-        /* ========== КОНТЕЙНЕРЫ ========== */
-        .container {
-            max-width: 480px;
-            margin: 0 auto;
-        }
+        h1 { font-size:24px; font-weight:700; margin-bottom:8px; }
+        h2 { font-size:18px; font-weight:600; margin-bottom:12px; }
+        .subtitle { color: var(--tg-theme-hint-color, #999); margin-bottom:20px; }
 
-        .page {
-            display: none;
-        }
-
-        .page.active {
-            display: block;
-        }
-
-        /* ========== ЗАГОЛОВКИ ========== */
-        h1 {
-            font-size: 28px;
-            font-weight: 700;
-            margin-bottom: 8px;
-            color: var(--tg-theme-text-color, #222);
-        }
-
-        h2 {
-            font-size: 20px;
-            font-weight: 600;
-            margin-bottom: 16px;
-            color: var(--tg-theme-text-color, #222);
-        }
-
-        .subtitle {
-            font-size: 15px;
-            color: var(--tg-theme-hint-color, #999);
-            margin-bottom: 24px;
-            line-height: 1.4;
-        }
-
-        /* ========== ФОРМА ========== */
-        .form-group {
-            margin-bottom: 16px;
-        }
-
-        label {
-            display: block;
-            font-size: 14px;
-            font-weight: 600;
-            margin-bottom: 6px;
-            color: var(--tg-theme-text-color, #444);
-        }
-
-        input, select {
-            width: 100%;
-            padding: 14px 16px;
-            border: 2px solid var(--tg-theme-hint-color, #ddd);
-            border-radius: 12px;
-            font-size: 16px;
-            background: var(--tg-theme-secondary-bg-color, #fff);
-            color: var(--tg-theme-text-color, #222);
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        input:focus, select:focus {
-            border-color: var(--tg-theme-button-color, #40a7e3);
-        }
-
-        input[type="number"] {
-            -moz-appearance: textfield;
-        }
-
-        input[type="number"]::-webkit-inner-spin-button,
-        input[type="number"]::-webkit-outer-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
-        }
-
-        /* ========== КНОПКИ ========== */
         .btn {
-            display: block;
-            width: 100%;
-            padding: 16px 24px;
-            border: none;
-            border-radius: 14px;
-            font-size: 17px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: opacity 0.2s, transform 0.1s;
-            text-align: center;
+            display:block; width:100%; padding:14px; border:none; border-radius:12px;
+            font-size:16px; font-weight:600; cursor:pointer; transition:0.2s;
+            text-align:center;
         }
+        .btn-primary { background:var(--tg-theme-button-color, #40a7e3); color:white; }
+        .btn-secondary { background:var(--tg-theme-secondary-bg-color, #e8e8e8); color:var(--tg-theme-text-color, #222); }
+        .btn-success { background:#4CAF50; color:white; }
+        .btn:active { opacity:0.8; transform:scale(0.98); }
 
-        .btn:active {
-            opacity: 0.8;
-            transform: scale(0.98);
-        }
-
-        .btn-primary {
-            background: var(--tg-theme-button-color, #40a7e3);
-            color: var(--tg-theme-button-text-color, #fff);
-        }
-
-        .btn-secondary {
-            background: var(--tg-theme-secondary-bg-color, #e8e8e8);
-            color: var(--tg-theme-text-color, #222);
-            margin-top: 8px;
-        }
-
-        .btn-success {
-            background: #4CAF50;
-            color: white;
-        }
-
-        /* ========== КАРТОЧКИ ========== */
         .card {
-            background: var(--tg-theme-secondary-bg-color, #fff);
-            border-radius: 16px;
-            padding: 20px;
-            margin-bottom: 16px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            background:var(--tg-theme-secondary-bg-color, #fff);
+            border-radius:14px; padding:16px; margin-bottom:12px;
+            box-shadow:0 2px 8px rgba(0,0,0,0.05);
         }
 
-        /* ========== ПРОГРЕСС-БАР ========== */
-        .progress-bar {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 32px;
-            position: relative;
+        .exercise-item {
+            display:flex; justify-content:space-between; align-items:center;
+            padding:10px 0; border-bottom:1px solid var(--tg-theme-hint-color, #eee);
         }
-
-        .progress-bar::before {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: var(--tg-theme-hint-color, #ddd);
-            transform: translateY(-50%);
-            z-index: 0;
+        .exercise-item:last-child { border-bottom:none; }
+        .exercise-name { font-weight:500; }
+        .exercise-detail { font-size:13px; color:var(--tg-theme-hint-color, #999); }
+        .checkbox {
+            width:24px; height:24px; border:2px solid var(--tg-theme-button-color, #40a7e3);
+            border-radius:6px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+            transition:0.2s;
         }
+        .checkbox.done { background:var(--tg-theme-button-color, #40a7e3); color:white; }
+        .checkbox.done::after { content:'✓'; font-weight:bold; }
 
-        .progress-step {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            background: var(--tg-theme-secondary-bg-color, #ddd);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 14px;
-            font-weight: 700;
-            position: relative;
-            z-index: 1;
-            transition: background 0.3s;
+        .stat-row { display:flex; justify-content:space-between; padding:6px 0; font-size:14px; }
+        .stat-label { color:var(--tg-theme-hint-color, #999); }
+        .stat-value { font-weight:600; }
+
+        .nav-bar {
+            display:flex; gap:8px; margin-bottom:20px;
         }
-
-        .progress-step.active {
-            background: var(--tg-theme-button-color, #40a7e3);
-            color: white;
+        .nav-btn {
+            flex:1; padding:10px; border:2px solid var(--tg-theme-hint-color, #ddd);
+            border-radius:10px; text-align:center; cursor:pointer; font-weight:500;
+            transition:0.2s;
         }
+        .nav-btn.active { border-color:var(--tg-theme-button-color, #40a7e3); color:var(--tg-theme-button-color, #40a7e3); }
 
-        .progress-step.completed {
-            background: #4CAF50;
-            color: white;
-        }
+        .placeholder-icon { font-size:48px; text-align:center; margin-bottom:12px; }
+        .placeholder-text { text-align:center; color:var(--tg-theme-hint-color, #999); }
 
-        /* ========== ЗАГЛУШКА ========== */
-        .placeholder {
-            text-align: center;
-            padding: 40px 20px;
-        }
-
-        .placeholder-icon {
-            font-size: 64px;
-            margin-bottom: 16px;
-        }
-
-        .placeholder-title {
-            font-size: 22px;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .placeholder-text {
-            font-size: 15px;
-            color: var(--tg-theme-hint-color, #999);
-            margin-bottom: 24px;
-            line-height: 1.5;
-        }
-
-        .feature-list {
-            text-align: left;
-            margin: 20px 0;
-            padding: 0;
-            list-style: none;
-        }
-
-        .feature-list li {
-            padding: 8px 0;
-            font-size: 15px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        /* ========== УВЕДОМЛЕНИЯ ========== */
-        .notification {
-            background: #4CAF50;
-            color: white;
-            padding: 12px 16px;
-            border-radius: 12px;
-            margin-bottom: 16px;
-            font-size: 14px;
-            text-align: center;
-            display: none;
-        }
-
-        .notification.show {
-            display: block;
-        }
-
-        /* ========== АДАПТАЦИЯ ========== */
-        @media (max-width: 400px) {
-            body {
-                padding: 12px;
-            }
-            h1 {
-                font-size: 24px;
-            }
+        @media (max-width:400px) {
+            body { padding:10px; }
+            h1 { font-size:20px; }
         }
     </style>
 </head>
 <body>
     <div class="container" id="app">
-        
-        <!-- ========== УВЕДОМЛЕНИЕ ========== -->
-        <div class="notification" id="notification"></div>
-
-        <!-- ========== СТРАНИЦА 1: ДОБРО ПОЖАЛОВАТЬ ========== -->
-        <div class="page active" id="page-welcome">
-            <h1>🏋️ Персональный тренер</h1>
-            <p class="subtitle">Создай свою идеальную программу тренировок за 2 минуты</p>
-            
-            <div class="card">
-                <h2>Что ты получишь?</h2>
-                <ul class="feature-list">
-                    <li>📋 Программа под твои цели</li>
-                    <li>💪 Упражнения с пояснениями</li>
-                    <li>📈 Отслеживание прогресса</li>
-                    <li>🎯 Рекомендации по питанию</li>
-                </ul>
-            </div>
-
-            <button class="btn btn-primary" onclick="showPage('page-registration')">
-                Начать настройку →
-            </button>
-            <button class="btn btn-secondary" onclick="showPage('page-coming-soon')">
-                У меня уже есть программа
-            </button>
+        <!-- Навигация -->
+        <div class="nav-bar">
+            <div class="nav-btn active" onclick="switchTab('program')">🏋️ Программа</div>
+            <div class="nav-btn" onclick="switchTab('diary')">📋 Дневник</div>
+            <div class="nav-btn" onclick="switchTab('stats')">📊 Статистика</div>
         </div>
 
-        <!-- ========== СТРАНИЦА 2: РЕГИСТРАЦИЯ ========== -->
-        <div class="page" id="page-registration">
-            <div class="progress-bar">
-                <div class="progress-step active" id="step-1">1</div>
-                <div class="progress-step" id="step-2">2</div>
-                <div class="progress-step" id="step-3">3</div>
-            </div>
-
-            <h1>Расскажи о себе</h1>
-            <p class="subtitle">Это поможет составить идеальную программу</p>
-
-            <!-- Шаг 1: Основное -->
-            <div id="registration-step-1">
-                <div class="form-group">
-                    <label>Пол</label>
-                    <select id="gender">
-                        <option value="male">Мужской</option>
-                        <option value="female">Женский</option>
-                    </select>
+        <!-- Страница: Программа -->
+        <div class="page active" id="page-program">
+            <h1>🏋️ Твоя программа</h1>
+            <p class="subtitle" id="program-subtitle">Загрузка...</p>
+            <div id="program-content">
+                <div class="card placeholder">
+                    <div class="placeholder-icon">🚀</div>
+                    <div class="placeholder-text">Программа ещё не создана.<br>Напиши /generate в боте</div>
                 </div>
-
-                <div class="form-group">
-                    <label>Возраст</label>
-                    <input type="number" id="age" placeholder="Например: 25" min="10" max="100" value="25">
-                </div>
-
-                <div class="form-group">
-                    <label>Вес (кг)</label>
-                    <input type="number" id="weight" placeholder="Например: 70" min="30" max="300" value="70">
-                </div>
-
-                <button class="btn btn-primary" onclick="nextRegistrationStep(2)">
-                    Далее →
-                </button>
-            </div>
-
-            <!-- Шаг 2: Цели и уровень -->
-            <div id="registration-step-2" style="display: none;">
-                <div class="form-group">
-                    <label>Твоя цель</label>
-                    <select id="goal">
-                        <option value="lose_weight">Похудеть</option>
-                        <option value="gain_muscle">Набрать мышечную массу</option>
-                        <option value="tone">Поддерживать тонус</option>
-                        <option value="endurance">Повысить выносливость</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label>Твой уровень</label>
-                    <select id="level">
-                        <option value="beginner">Новичок (0-3 месяца)</option>
-                        <option value="intermediate">Средний (3-12 месяцев)</option>
-                        <option value="advanced">Продвинутый (более года)</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label>Тренировок в неделю</label>
-                    <select id="frequency">
-                        <option value="2">2 раза</option>
-                        <option value="3" selected>3 раза</option>
-                        <option value="4">4 раза</option>
-                        <option value="5">5 раз</option>
-                        <option value="6">6 раз</option>
-                    </select>
-                </div>
-
-                <button class="btn btn-secondary" onclick="nextRegistrationStep(1)">
-                    ← Назад
-                </button>
-                <button class="btn btn-primary" onclick="nextRegistrationStep(3)">
-                    Далее →
-                </button>
-            </div>
-
-            <!-- Шаг 3: Оборудование -->
-            <div id="registration-step-3" style="display: none;">
-                <div class="form-group">
-                    <label>Какое у тебя оборудование?</label>
-                    <select id="equipment">
-                        <option value="none">Только свой вес</option>
-                        <option value="dumbbells">Гантели</option>
-                        <option value="barbell">Штанга</option>
-                        <option value="gym">Полный зал</option>
-                        <option value="home">Домашний тренажёр</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label>Где ты тренируешься?</label>
-                    <select id="location">
-                        <option value="home">Дома</option>
-                        <option value="gym">В спортзале</option>
-                        <option value="street">На улице</option>
-                    </select>
-                </div>
-
-                <button class="btn btn-secondary" onclick="nextRegistrationStep(2)">
-                    ← Назад
-                </button>
-                <button class="btn btn-success" onclick="saveProfile()">
-                    ✅ Сохранить и продолжить
-                </button>
             </div>
         </div>
 
-        <!-- ========== СТРАНИЦА 3: ПРОГРАММА (ЗАГЛУШКА) ========== -->
-        <div class="page" id="page-program">
-            <h1>🎯 Твоя программа</h1>
-            <p class="subtitle">Скоро здесь появится твой персональный план тренировок</p>
-
-            <div class="card placeholder">
-                <div class="placeholder-icon">🚀</div>
-                <div class="placeholder-title">Программа готовится!</div>
-                <p class="placeholder-text">
-                    Мы уже подбираем для тебя идеальные упражнения.
-                    <br><br>
-                    <strong>Что будет:</strong>
-                </p>
-                <ul class="feature-list">
-                    <li>📅 Расписание на неделю</li>
-                    <li>🏋️ Упражнения с картинками</li>
-                    <li>📊 Подходы и повторения</li>
-                    <li>📈 Прогрессия нагрузок</li>
-                </ul>
+        <!-- Страница: Дневник -->
+        <div class="page" id="page-diary">
+            <h1>📋 Дневник тренировок</h1>
+            <p class="subtitle">Отмечай выполненные упражнения</p>
+            <div id="diary-content">
+                <div class="card placeholder">
+                    <div class="placeholder-icon">📅</div>
+                    <div class="placeholder-text">Сегодня нет тренировки по плану</div>
+                </div>
             </div>
-
-            <button class="btn btn-secondary" onclick="showPage('page-coming-soon')">
-                Покажи, что будет дальше
-            </button>
+            <button class="btn btn-success" onclick="saveDiary()" style="margin-top:12px;">✅ Сохранить дневник</button>
         </div>
 
-        <!-- ========== СТРАНИЦА 4: СКОРО БУДЕТ (ЗАГЛУШКА) ========== -->
-        <div class="page" id="page-coming-soon">
-            <div class="card placeholder">
-                <div class="placeholder-icon">🔧</div>
-                <div class="placeholder-title">Раздел в разработке</div>
-                <p class="placeholder-text">
-                    Мы работаем над этим функционалом.
-                    <br><br>
-                    <strong>Скоро появится:</strong>
-                </p>
-                <ul class="feature-list">
-                    <li>📋 Дневник тренировок</li>
-                    <li>📊 Статистика прогресса</li>
-                    <li>🍎 План питания</li>
-                    <li>🎥 Разбор техники</li>
-                    <li>🏆 Достижения и цели</li>
-                </ul>
+        <!-- Страница: Статистика -->
+        <div class="page" id="page-stats">
+            <h1>📊 Твоя статистика</h1>
+            <p class="subtitle">Прогресс за последние 7 дней</p>
+            <div id="stats-content">
+                <div class="card">
+                    <div class="stat-row"><span class="stat-label">Тренировок выполнено</span><span class="stat-value" id="stat-workouts">0</span></div>
+                    <div class="stat-row"><span class="stat-label">Упражнений сделано</span><span class="stat-value" id="stat-exercises">0</span></div>
+                    <div class="stat-row"><span class="stat-label">Серий выполнено</span><span class="stat-value" id="stat-sets">0</span></div>
+                </div>
+                <div class="card placeholder">
+                    <div class="placeholder-icon">📈</div>
+                    <div class="placeholder-text">Скоро появятся графики</div>
+                </div>
             </div>
-
-            <button class="btn btn-primary" onclick="showPage('page-welcome')">
-                ← На главную
-            </button>
         </div>
-
     </div>
 
     <script>
-        // ========== ИНИЦИАЛИЗАЦИЯ ==========
         Telegram.WebApp.ready();
         Telegram.WebApp.expand();
 
-        let userProfile = {};
+        let currentPlan = null;
+        let diaryData = {};
 
-        // ========== НАВИГАЦИЯ ПО СТРАНИЦАМ ==========
-        function showPage(pageId) {
-            document.querySelectorAll('.page').forEach(page => {
-                page.classList.remove('active');
-            });
-            document.getElementById(pageId).classList.add('active');
+        // Переключение вкладок
+        function switchTab(tab) {
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page-' + tab).classList.add('active');
+
+            if (tab === 'program') loadProgram();
+            if (tab === 'diary') loadDiary();
+            if (tab === 'stats') loadStats();
         }
 
-        // ========== НАВИГАЦИЯ ПО ШАГАМ РЕГИСТРАЦИИ ==========
-        function nextRegistrationStep(step) {
-            // Скрываем все шаги
-            document.getElementById('registration-step-1').style.display = 'none';
-            document.getElementById('registration-step-2').style.display = 'none';
-            document.getElementById('registration-step-3').style.display = 'none';
-            
-            // Показываем нужный шаг
-            document.getElementById('registration-step-' + step).style.display = 'block';
-            
-            // Обновляем прогресс-бар
-            for (let i = 1; i <= 3; i++) {
-                const stepElement = document.getElementById('step-' + i);
-                stepElement.classList.remove('active', 'completed');
-                if (i < step) {
-                    stepElement.classList.add('completed');
-                } else if (i === step) {
-                    stepElement.classList.add('active');
+        // Загрузка программы из Telegram (отправляем запрос боту)
+        function loadProgram() {
+            Telegram.WebApp.sendData(JSON.stringify({action: 'get_plan'}));
+        }
+
+        // Обработка данных от бота
+        Telegram.WebApp.onEvent('sendData', function(data) {
+            // Бот отправит программу в виде JSON
+            // Пока просто заглушка
+        });
+
+        // Показываем программу (вызывается из бота)
+        function displayPlan(plan) {
+            currentPlan = plan;
+            const content = document.getElementById('program-content');
+            if (!plan || !plan.days) {
+                content.innerHTML = `<div class="card placeholder">
+                    <div class="placeholder-icon">🚀</div>
+                    <div class="placeholder-text">Программа ещё не создана.<br>Напиши /generate в боте</div>
+                </div>`;
+                return;
+            }
+            let html = '';
+            plan.days.forEach((day, idx) => {
+                html += `<div class="card"><h2>${day.name} — ${day.focus}</h2>`;
+                day.exercises.forEach(ex => {
+                    html += `<div class="exercise-item">
+                        <div>
+                            <div class="exercise-name">${ex.name}</div>
+                            <div class="exercise-detail">${ex.sets}×${ex.reps}</div>
+                        </div>
+                    </div>`;
+                });
+                html += `</div>`;
+            });
+            content.innerHTML = html;
+            document.getElementById('program-subtitle').textContent = 'Твоя персональная программа';
+            // Сохраняем программу локально для дневника
+            localStorage.setItem('fitnessPlan', JSON.stringify(plan));
+        }
+
+        // Загрузка дневника
+        function loadDiary() {
+            const plan = JSON.parse(localStorage.getItem('fitnessPlan'));
+            if (!plan) {
+                document.getElementById('diary-content').innerHTML = `<div class="card placeholder">
+                    <div class="placeholder-icon">📅</div>
+                    <div class="placeholder-text">Сначала создай программу</div>
+                </div>`;
+                return;
+            }
+            // Определяем сегодняшний день
+            const dayNames = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+            const today = new Date().getDay();
+            const todayName = dayNames[today];
+            // Ищем день в программе
+            const dayPlan = plan.days.find(d => d.name === todayName);
+            if (!dayPlan) {
+                document.getElementById('diary-content').innerHTML = `<div class="card placeholder">
+                    <div class="placeholder-icon">📅</div>
+                    <div class="placeholder-text">Сегодня нет тренировки по плану</div>
+                </div>`;
+                return;
+            }
+            // Загружаем сохранённые отметки
+            const saved = JSON.parse(localStorage.getItem('diary_' + todayName) || '{}');
+            diaryData = saved;
+
+            let html = `<div class="card"><h2>${todayName} — ${dayPlan.focus}</h2>`;
+            dayPlan.exercises.forEach((ex, idx) => {
+                const done = saved[idx] || false;
+                html += `<div class="exercise-item">
+                    <div>
+                        <div class="exercise-name">${ex.name}</div>
+                        <div class="exercise-detail">${ex.sets}×${ex.reps}</div>
+                    </div>
+                    <div class="checkbox ${done ? 'done' : ''}" data-index="${idx}" onclick="toggleExercise(${idx})"></div>
+                </div>`;
+            });
+            html += `</div>`;
+            document.getElementById('diary-content').innerHTML = html;
+        }
+
+        // Отметка упражнения
+        function toggleExercise(index) {
+            const dayName = new Date().toLocaleDateString('ru-RU', { weekday: 'long' });
+            const key = 'diary_' + dayName;
+            const saved = JSON.parse(localStorage.getItem(key) || '{}');
+            saved[index] = !saved[index];
+            localStorage.setItem(key, JSON.stringify(saved));
+            diaryData = saved;
+            loadDiary(); // перерисовка
+        }
+
+        // Сохранение дневника (отправка боту)
+        function saveDiary() {
+            const dayName = new Date().toLocaleDateString('ru-RU', { weekday: 'long' });
+            const data = {
+                action: 'save_diary',
+                day: dayName,
+                exercises: diaryData,
+                date: new Date().toISOString().slice(0,10)
+            };
+            Telegram.WebApp.sendData(JSON.stringify(data));
+            Telegram.WebApp.showAlert('Дневник сохранён! ✅');
+        }
+
+        // Статистика (заглушка, будет заполняться из бота)
+        function loadStats() {
+            // Здесь можно будет получать статистику от бота
+            // Пока используем локальные данные
+            const plan = JSON.parse(localStorage.getItem('fitnessPlan'));
+            if (!plan) return;
+            let totalWorkouts = 0;
+            let totalExercises = 0;
+            let totalSets = 0;
+            // Считаем за последние 7 дней
+            for (let i=0; i<7; i++) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                const dayName = d.toLocaleDateString('ru-RU', { weekday: 'long' });
+                const diary = JSON.parse(localStorage.getItem('diary_' + dayName) || '{}');
+                const dayPlan = plan.days.find(dd => dd.name === dayName);
+                if (dayPlan && Object.keys(diary).length > 0) {
+                    totalWorkouts++;
+                    dayPlan.exercises.forEach((ex, idx) => {
+                        if (diary[idx]) {
+                            totalExercises++;
+                            totalSets += ex.sets;
+                        }
+                    });
                 }
             }
+            document.getElementById('stat-workouts').textContent = totalWorkouts;
+            document.getElementById('stat-exercises').textContent = totalExercises;
+            document.getElementById('stat-sets').textContent = totalSets;
         }
 
-        // ========== СОХРАНЕНИЕ ПРОФИЛЯ ==========
-        function saveProfile() {
-            // Собираем данные из формы
-            userProfile = {
-                gender: document.getElementById('gender').value,
-                age: parseInt(document.getElementById('age').value) || 25,
-                weight: parseInt(document.getElementById('weight').value) || 70,
-                goal: document.getElementById('goal').value,
-                level: document.getElementById('level').value,
-                frequency: parseInt(document.getElementById('frequency').value) || 3,
-                equipment: document.getElementById('equipment').value,
-                location: document.getElementById('location').value
-            };
-
-            // Показываем уведомление
-            showNotification('✅ Профиль сохранён! Создаём программу...');
-            
-            // Отправляем данные в Telegram бот
-            Telegram.WebApp.sendData(JSON.stringify({
-                action: 'save_profile',
-                profile: userProfile
-            }));
-
-            // Переходим на страницу программы
-            setTimeout(() => {
-                showPage('page-program');
-            }, 1500);
-        }
-
-        // ========== УВЕДОМЛЕНИЯ ==========
-        function showNotification(message) {
-            const notification = document.getElementById('notification');
-            notification.textContent = message;
-            notification.classList.add('show');
-            
-            setTimeout(() => {
-                notification.classList.remove('show');
-            }, 3000);
-        }
-
-        // ========== ОБРАБОТКА ДАННЫХ ОТ БОТА ==========
-        Telegram.WebApp.onEvent('sendData', function(data) {
-            console.log('Данные отправлены боту:', data);
+        // Обработка данных от бота (приходит в виде JSON в web_app_data)
+        document.addEventListener('DOMContentLoaded', function() {
+            // Если бот отправил программу через sendData, то она придёт сюда
+            Telegram.WebApp.onEvent('message', function(data) {
+                try {
+                    const msg = JSON.parse(data);
+                    if (msg.type === 'plan') {
+                        displayPlan(msg.plan);
+                    }
+                } catch(e) {}
+            });
         });
 
-        // ========== ОБРАБОТКА ОШИБОК ==========
-        Telegram.WebApp.onEvent('viewportChanged', function(event) {
-            console.log('Размер окна изменился:', event);
-        });
-
-        console.log('Mini App запущен!');
-        console.log('ID пользователя:', Telegram.WebApp.initDataUnsafe?.user?.id);
+        // При старте загружаем программу
+        loadProgram();
     </script>
 </body>
 </html>
