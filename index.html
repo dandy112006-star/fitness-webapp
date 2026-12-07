@@ -147,9 +147,29 @@
             if (tab === 'stats') loadStats();
         }
 
-        // Загрузка программы из Telegram (отправляем запрос боту)
+        // Получение параметра из адресной строки
+        function getQueryParam(name) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(name);
+        }
+
+        // Загрузка программы из параметра plan в ссылке
         function loadProgram() {
-            Telegram.WebApp.sendData(JSON.stringify({action: 'get_plan'}));
+            const planParam = getQueryParam('plan');
+            const content = document.getElementById('program-content');
+
+            if (planParam) {
+                try {
+                    // URLSearchParams уже декодирует URL-кодирование параметра
+                    const plan = JSON.parse(planParam);
+                    displayPlan(plan);
+                } catch (e) {
+                    console.error('Ошибка парсинга плана', e);
+                    content.textContent = 'Не удалось загрузить программу';
+                }
+            } else {
+                content.textContent = 'Нажми «Моя программа» в боте';
+            }
         }
 
         // Обработка данных от бота
