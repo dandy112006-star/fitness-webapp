@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <title>Фитнес-дневник</title>
     <style>
         * { margin:0; padding:0; box-sizing:border-box; }
@@ -70,6 +71,18 @@
         .placeholder-icon { font-size:48px; text-align:center; margin-bottom:12px; }
         .placeholder-text { text-align:center; color:var(--tg-theme-hint-color, #999); }
 
+        /* Баннер */
+        .banner {
+            margin-top:20px; padding:12px; border-radius:12px;
+            background:var(--tg-theme-secondary-bg-color, #f0f0f0);
+            text-align:center; font-size:13px;
+        }
+        .banner a {
+            text-decoration:none; color:var(--tg-theme-text-color, #333);
+            display:block;
+        }
+        .banner a:hover { opacity:0.8; }
+
         @media (max-width:400px) {
             body { padding:10px; }
             h1 { font-size:20px; }
@@ -95,6 +108,12 @@
                     <div class="placeholder-text">Программа ещё не создана.<br>Напиши /generate в боте</div>
                 </div>
             </div>
+            <!-- Баннер на странице программы -->
+            <div class="banner">
+                <a href="https://www.iherb.com?rcode=ВАШ_КОД" target="_blank">
+                    <strong>🥤 iHerb</strong> – скидка 10% на спортпит
+                </a>
+            </div>
         </div>
 
         <!-- Страница: Дневник -->
@@ -108,6 +127,12 @@
                 </div>
             </div>
             <button class="btn btn-success" onclick="saveDiary()" style="margin-top:12px;">✅ Сохранить дневник</button>
+            <!-- Баннер на странице дневника -->
+            <div class="banner">
+                <a href="https://fitstars.ru" target="_blank">
+                    <strong>🏋️ FitStars</strong> – промокод FIT10 на 10%
+                </a>
+            </div>
         </div>
 
         <!-- Страница: Статистика -->
@@ -116,14 +141,20 @@
             <p class="subtitle">Прогресс за последние 7 дней</p>
             <div id="stats-content">
                 <div class="card">
+                    <h2>📈 Тренировки по дням</h2>
+                    <canvas id="workoutChart" width="400" height="200"></canvas>
+                </div>
+                <div class="card">
                     <div class="stat-row"><span class="stat-label">Тренировок выполнено</span><span class="stat-value" id="stat-workouts">0</span></div>
                     <div class="stat-row"><span class="stat-label">Упражнений сделано</span><span class="stat-value" id="stat-exercises">0</span></div>
                     <div class="stat-row"><span class="stat-label">Серий выполнено</span><span class="stat-value" id="stat-sets">0</span></div>
                 </div>
-                <div class="card placeholder">
-                    <div class="placeholder-icon">📈</div>
-                    <div class="placeholder-text">Скоро появятся графики</div>
-                </div>
+            </div>
+            <!-- Баннер на странице статистики -->
+            <div class="banner">
+                <a href="https://sportfood.ru?ref=ВАШ_REF" target="_blank">
+                    <strong>💪 Sportfood</strong> – скидка 5% по ссылке
+                </a>
             </div>
         </div>
     </div>
@@ -134,6 +165,7 @@
 
         let currentPlan = null;
         let diaryData = {};
+        let chartInstance = null;
 
         // Получение параметра из URL
         function getQueryParam(name) {
@@ -160,16 +192,13 @@
                 try {
                     const plan = JSON.parse(decodeURIComponent(planParam));
                     displayPlan(plan);
-                    // Сохраняем в localStorage для дневника
                     localStorage.setItem('fitnessPlan', JSON.stringify(plan));
-                    // Убираем параметр из URL, чтобы не мешал при обновлении
                     window.history.replaceState({}, '', window.location.pathname);
                     return;
                 } catch (e) {
                     console.error('Ошибка парсинга плана из URL', e);
                 }
             }
-            // Если нет в URL, загружаем из localStorage
             const saved = localStorage.getItem('fitnessPlan');
             if (saved) {
                 try {
@@ -261,7 +290,7 @@
             saved[index] = !saved[index];
             localStorage.setItem(key, JSON.stringify(saved));
             diaryData = saved;
-            loadDiary(); // перерисовка
+            loadDiary();
         }
 
         // Сохранение дневника (отправка боту)
@@ -277,19 +306,27 @@
             Telegram.WebApp.showAlert('Дневник сохранён! ✅');
         }
 
-        // Статистика
+        // Статистика + график
         function loadStats() {
             const plan = JSON.parse(localStorage.getItem('fitnessPlan'));
             if (!plan) return;
+
             let totalWorkouts = 0;
             let totalExercises = 0;
             let totalSets = 0;
-            for (let i=0; i<7; i++) {
+
+            // Данные для графика (7 дней)
+            const labels = [];
+            const chartData = [];
+            const dayNamesShort = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+
+            for (let i = 6; i >= 0; i--) {
                 const d = new Date();
                 d.setDate(d.getDate() - i);
                 const dayName = d.toLocaleDateString('ru-RU', { weekday: 'long' });
                 const diary = JSON.parse(localStorage.getItem('diary_' + dayName) || '{}');
                 const dayPlan = plan.days.find(dd => dd.name === dayName);
+                let workoutCount = 0;
                 if (dayPlan && Object.keys(diary).length > 0) {
                     totalWorkouts++;
                     dayPlan.exercises.forEach((ex, idx) => {
@@ -298,11 +335,46 @@
                             totalSets += ex.sets;
                         }
                     });
+                    workoutCount = 1; // тренировка была
                 }
+                labels.push(dayNamesShort[d.getDay()]);
+                chartData.push(workoutCount);
             }
+
             document.getElementById('stat-workouts').textContent = totalWorkouts;
             document.getElementById('stat-exercises').textContent = totalExercises;
             document.getElementById('stat-sets').textContent = totalSets;
+
+            // График
+            const ctx = document.getElementById('workoutChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Тренировка выполнена',
+                        data: chartData,
+                        backgroundColor: 'rgba(64,167,227,0.6)',
+                        borderColor: '#40a7e3',
+                        borderWidth: 1,
+                        maxBarThickness: 30
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 1,
+                            ticks: { stepSize: 1, callback: value => value === 1 ? '✅' : '❌' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
         }
 
         // Инициализация при загрузке
