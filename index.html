@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1"></script>
     <title>Фитнес-дневник</title>
     <style>
         * { margin:0; padding:0; box-sizing:border-box; }
@@ -42,6 +43,7 @@
         .exercise-item {
             display:flex; justify-content:space-between; align-items:center;
             padding:10px 0; border-bottom:1px solid var(--tg-theme-hint-color, #eee);
+            cursor:pointer;
         }
         .exercise-item:last-child { border-bottom:none; }
         .exercise-name { font-weight:500; }
@@ -53,6 +55,10 @@
         }
         .checkbox.done { background:var(--tg-theme-button-color, #40a7e3); color:white; }
         .checkbox.done::after { content:'✓'; font-weight:bold; }
+
+        .progress-bar { height:8px; background:#e0e0e0; border-radius:4px; margin-bottom:8px; }
+        .progress-fill { height:100%; background:#4CAF50; border-radius:4px; transition:0.3s; }
+        .progress-text { text-align:center; font-size:14px; color:var(--tg-theme-hint-color, #999); }
 
         .stat-row { display:flex; justify-content:space-between; padding:6px 0; font-size:14px; }
         .stat-label { color:var(--tg-theme-hint-color, #999); }
@@ -83,6 +89,24 @@
         }
         .banner a:hover { opacity:0.8; }
 
+        /* Модальное окно для гифки */
+        .modal {
+            display:none; position:fixed; top:0; left:0; width:100%; height:100%;
+            background:rgba(0,0,0,0.8); z-index:999; justify-content:center; align-items:center;
+        }
+        .modal.active { display:flex; }
+        .modal-content {
+            max-width:90%; max-height:90%;
+            background:white; border-radius:16px; padding:20px;
+            position:relative;
+        }
+        .modal-content img { width:100%; border-radius:10px; }
+        .modal-close {
+            position:absolute; top:10px; right:10px; background:rgba(0,0,0,0.5);
+            color:white; border:none; border-radius:50%; width:30px; height:30px;
+            font-size:18px; cursor:pointer;
+        }
+
         @media (max-width:400px) {
             body { padding:10px; }
             h1 { font-size:20px; }
@@ -90,6 +114,13 @@
     </style>
 </head>
 <body>
+    <div class="modal" id="gifModal" onclick="closeGifModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <button class="modal-close" onclick="closeGifModal()">×</button>
+            <img id="gifImage" src="" alt="Упражнение">
+        </div>
+    </div>
+
     <div class="container" id="app">
         <!-- Навигация -->
         <div class="nav-bar">
@@ -108,7 +139,7 @@
                     <div class="placeholder-text">Программа ещё не создана.<br>Напиши /generate в боте</div>
                 </div>
             </div>
-            <!-- Баннер на странице программы -->
+            <!-- Баннер -->
             <div class="banner">
                 <a href="https://www.iherb.com?rcode=ВАШ_КОД" target="_blank">
                     <strong>🥤 iHerb</strong> – скидка 10% на спортпит
@@ -120,6 +151,10 @@
         <div class="page" id="page-diary">
             <h1>📋 Дневник тренировок</h1>
             <p class="subtitle">Отмечай выполненные упражнения</p>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill" style="width:0%;"></div>
+            </div>
+            <div class="progress-text" id="progressText">0% выполнено</div>
             <div id="diary-content">
                 <div class="card placeholder">
                     <div class="placeholder-icon">📅</div>
@@ -127,7 +162,8 @@
                 </div>
             </div>
             <button class="btn btn-success" onclick="saveDiary()" style="margin-top:12px;">✅ Сохранить дневник</button>
-            <!-- Баннер на странице дневника -->
+            <button class="btn btn-primary" onclick="shareToStory()" style="margin-top:8px;">📱 Поделиться в Stories</button>
+            <!-- Баннер -->
             <div class="banner">
                 <a href="https://fitstars.ru" target="_blank">
                     <strong>🏋️ FitStars</strong> – промокод FIT10 на 10%
@@ -149,8 +185,13 @@
                     <div class="stat-row"><span class="stat-label">Упражнений сделано</span><span class="stat-value" id="stat-exercises">0</span></div>
                     <div class="stat-row"><span class="stat-label">Серий выполнено</span><span class="stat-value" id="stat-sets">0</span></div>
                 </div>
+                <!-- Информация о челлендже -->
+                <div class="card" id="challenge-info">
+                    <h2>🏆 Текущий челлендж</h2>
+                    <div id="challenge-details">Нет активного челленджа</div>
+                </div>
             </div>
-            <!-- Баннер на странице статистики -->
+            <!-- Баннер -->
             <div class="banner">
                 <a href="https://sportfood.ru?ref=ВАШ_REF" target="_blank">
                     <strong>💪 Sportfood</strong> – скидка 5% по ссылке
@@ -166,6 +207,7 @@
         let currentPlan = null;
         let diaryData = {};
         let chartInstance = null;
+        let currentDayPlan = null;
 
         // Получение параметра из URL
         function getQueryParam(name) {
@@ -185,7 +227,7 @@
             if (tab === 'stats') loadStats();
         }
 
-        // Загрузка программы (сначала из URL, потом из localStorage)
+        // Загрузка программы
         function loadProgram() {
             const planParam = getQueryParam('plan');
             if (planParam) {
@@ -230,17 +272,32 @@
             plan.days.forEach((day, idx) => {
                 html += `<div class="card"><h2>${day.name} — ${day.focus}</h2>`;
                 day.exercises.forEach(ex => {
-                    html += `<div class="exercise-item">
+                    const gif = ex.gif_url || '';
+                    html += `<div class="exercise-item" data-gif="${gif}" onclick="showGif(this)">
                         <div>
                             <div class="exercise-name">${ex.name}</div>
                             <div class="exercise-detail">${ex.sets}×${ex.reps}</div>
                         </div>
+                        ${gif ? '<span style="color:#40a7e3;font-size:20px;">▶</span>' : ''}
                     </div>`;
                 });
                 html += `</div>`;
             });
             content.innerHTML = html;
             document.getElementById('program-subtitle').textContent = 'Твоя персональная программа';
+        }
+
+        // Показ гифки
+        function showGif(element) {
+            const gifUrl = element.dataset.gif;
+            if (gifUrl) {
+                document.getElementById('gifImage').src = gifUrl;
+                document.getElementById('gifModal').classList.add('active');
+            }
+        }
+
+        function closeGifModal() {
+            document.getElementById('gifModal').classList.remove('active');
         }
 
         // Загрузка дневника
@@ -251,35 +308,49 @@
                     <div class="placeholder-icon">📅</div>
                     <div class="placeholder-text">Сначала создай программу</div>
                 </div>`;
+                updateProgress(0,0);
                 return;
             }
             const dayNames = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
             const today = new Date().getDay();
             const todayName = dayNames[today];
-            const dayPlan = plan.days.find(d => d.name === todayName);
-            if (!dayPlan) {
+            currentDayPlan = plan.days.find(d => d.name === todayName);
+            if (!currentDayPlan) {
                 document.getElementById('diary-content').innerHTML = `<div class="card placeholder">
                     <div class="placeholder-icon">📅</div>
                     <div class="placeholder-text">Сегодня нет тренировки по плану</div>
                 </div>`;
+                updateProgress(0,0);
                 return;
             }
             const saved = JSON.parse(localStorage.getItem('diary_' + todayName) || '{}');
             diaryData = saved;
 
-            let html = `<div class="card"><h2>${todayName} — ${dayPlan.focus}</h2>`;
-            dayPlan.exercises.forEach((ex, idx) => {
+            let html = `<div class="card"><h2>${todayName} — ${currentDayPlan.focus}</h2>`;
+            currentDayPlan.exercises.forEach((ex, idx) => {
                 const done = saved[idx] || false;
-                html += `<div class="exercise-item">
+                const gif = ex.gif_url || '';
+                html += `<div class="exercise-item" data-gif="${gif}" onclick="if('${gif}') showGif(this)">
                     <div>
                         <div class="exercise-name">${ex.name}</div>
                         <div class="exercise-detail">${ex.sets}×${ex.reps}</div>
                     </div>
-                    <div class="checkbox ${done ? 'done' : ''}" data-index="${idx}" onclick="toggleExercise(${idx})"></div>
+                    <div class="checkbox ${done ? 'done' : ''}" data-index="${idx}" onclick="event.stopPropagation(); toggleExercise(${idx})"></div>
                 </div>`;
             });
             html += `</div>`;
             document.getElementById('diary-content').innerHTML = html;
+            updateProgress(Object.keys(diaryData).length, currentDayPlan.exercises.length);
+        }
+
+        // Обновление прогресс-бара
+        function updateProgress(done, total) {
+            const percent = total > 0 ? Math.round(done/total*100) : 0;
+            document.getElementById('progressFill').style.width = percent + '%';
+            document.getElementById('progressText').textContent = percent + '% выполнено';
+            if (percent === 100 && done > 0) {
+                confetti({particleCount:100, spread:70});
+            }
         }
 
         // Отметка упражнения
@@ -293,7 +364,7 @@
             loadDiary();
         }
 
-        // Сохранение дневника (отправка боту)
+        // Сохранение дневника
         function saveDiary() {
             const dayName = new Date().toLocaleDateString('ru-RU', { weekday: 'long' });
             const data = {
@@ -306,6 +377,36 @@
             Telegram.WebApp.showAlert('Дневник сохранён! ✅');
         }
 
+        // Поделиться в Stories
+        function shareToStory() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1080;
+            canvas.height = 1920;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#1e1e1e';
+            ctx.fillRect(0,0,1080,1920);
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 80px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('🔥 Тренировка завершена!', 540, 400);
+            ctx.font = '60px Arial';
+            const done = Object.values(diaryData).filter(v => v).length;
+            const total = currentDayPlan ? currentDayPlan.exercises.length : 0;
+            ctx.fillText(`Выполнено: ${done}/${total} упражнений`, 540, 600);
+            ctx.font = '40px Arial';
+            ctx.fillText('#фитнесбот', 540, 900);
+            canvas.toBlob(blob => {
+                if (Telegram.WebApp.version >= '8.0') {
+                    Telegram.WebApp.shareToStory(blob, {
+                        text: 'Я сегодня позанимался! #фитнесбот',
+                        widget_url: window.location.origin
+                    });
+                } else {
+                    Telegram.WebApp.showAlert('Обнови Telegram для Stories');
+                }
+            });
+        }
+
         // Статистика + график
         function loadStats() {
             const plan = JSON.parse(localStorage.getItem('fitnessPlan'));
@@ -315,7 +416,6 @@
             let totalExercises = 0;
             let totalSets = 0;
 
-            // Данные для графика (7 дней)
             const labels = [];
             const chartData = [];
             const dayNamesShort = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
@@ -335,7 +435,7 @@
                             totalSets += ex.sets;
                         }
                     });
-                    workoutCount = 1; // тренировка была
+                    workoutCount = 1;
                 }
                 labels.push(dayNamesShort[d.getDay()]);
                 chartData.push(workoutCount);
@@ -345,7 +445,6 @@
             document.getElementById('stat-exercises').textContent = totalExercises;
             document.getElementById('stat-sets').textContent = totalSets;
 
-            // График
             const ctx = document.getElementById('workoutChart').getContext('2d');
             if (chartInstance) chartInstance.destroy();
             chartInstance = new Chart(ctx, {
@@ -370,14 +469,15 @@
                             ticks: { stepSize: 1, callback: value => value === 1 ? '✅' : '❌' }
                         }
                     },
-                    plugins: {
-                        legend: { display: false }
-                    }
+                    plugins: { legend: { display: false } }
                 }
             });
+
+            // Информация о челлендже (заглушка)
+            document.getElementById('challenge-details').textContent = 'Данные о челлендже будут отображаться после интеграции с ботом.';
         }
 
-        // Инициализация при загрузке
+        // Инициализация
         document.addEventListener('DOMContentLoaded', function() {
             loadProgram();
         });
